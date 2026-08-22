@@ -1,1 +1,1 @@
-from .registry import REGISTRY, detect  # noqa: F401
+from .registry import REGISTRY, detect, parse_conversations  # noqa: F401
