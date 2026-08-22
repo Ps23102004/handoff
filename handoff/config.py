@@ -13,11 +13,19 @@ from __future__ import annotations
 STAGE_PREFS: dict[str, list[str]] = {
     "select": ["nomic-embed-text"],
     "extract": ["ornith:1.5-9b-mlx", "gemma4:12b-mlx", "ornith:1.5-35b-a3b-gguf"],
-    "synthesize": ["muse-glimmer:30b-mlx", "ornith:1.5-35b-a3b-gguf"],
+    "synthesize": [
+        "muse-glimmer:30b-mlx",
+        "ornith:1.5-35b-a3b-gguf",
+        "gemma4:12b-mlx",
+    ],
 }
 FAST_PREFS: dict[str, list[str]] = {
     **STAGE_PREFS,
-    "synthesize": ["ornith:1.5-35b-a3b-gguf", "muse-glimmer:30b-mlx"],
+    "synthesize": [
+        "ornith:1.5-35b-a3b-gguf",
+        "muse-glimmer:30b-mlx",
+        "gemma4:12b-mlx",
+    ],
 }
 
 # model -> (prefill_tok_s, gen_tok_s, resident_gb) — measured, advisory but

@@ -22,7 +22,13 @@ from unittest.mock import patch
 
 import handoff.config as config
 from handoff.deterministic import DeterministicLLM
-from handoff.engine import EngineError, ModelRunner, RAMGovernor, free_ram_gb
+from handoff.engine import (
+    EngineError,
+    ModelRunner,
+    RAMGovernor,
+    free_ram_gb,
+    probe_models,
+)
 from handoff.pipeline import Pipeline
 from handoff.sources.fixture import FIXTURE_TEXT
 
@@ -242,6 +248,12 @@ def _runner(fake: FakeOllama, prefs=None, events=None) -> ModelRunner:
 
 
 class EngineTests(unittest.TestCase):
+    def test_latest_tag_also_resolves_ollama_base_alias(self):
+        with FakeOllama({"nomic-embed-text:latest": "happy"}) as fake:
+            models = probe_models(fake.base_url)
+        self.assertIn("nomic-embed-text:latest", models)
+        self.assertIn("nomic-embed-text", models)
+
     def test_happy_generate_embed_chain_and_events(self):
         events = []
         with FakeOllama({"m": "happy"}) as fake, patch(
@@ -371,6 +383,25 @@ class EngineTests(unittest.TestCase):
                     "big", "hello", hint="stage:extract"
                 )
             self.assertEqual(raised.exception.kind, "ram")
+
+    def test_ram_substitution_preserves_configured_preference_order(self):
+        rates = {
+            "too-big": (1, 1, 30.0),
+            "muse": (1, 1, 21.0),
+            "gemma": (1, 1, 7.0),
+        }
+        prefs = {"synthesize": ["too-big", "muse", "gemma"]}
+        with FakeOllama(
+            {"too-big": "happy", "muse": "happy", "gemma": "happy"}
+        ) as fake, patch.dict(config.RATES, rates, clear=True), patch(
+            "handoff.engine.free_ram_gb", return_value=25.5
+        ):
+            runner = _runner(fake, prefs)
+            self.assertEqual(
+                runner.generate("too-big", "hello", hint="stage:synthesize"),
+                "local response",
+            )
+        self.assertEqual(runner.model_chain, ["synthesize=muse"])
 
     def test_governor_unloads_only_advisory_big_models(self):
         rates = {"big": (1, 1, 10.0), "embed": (1, 0, 0.3)}

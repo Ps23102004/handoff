@@ -7,7 +7,7 @@ from handoff.capsule import build_capsule, coherent_tail
 from handoff.config import EXTRACT_BUDGET_TOKENS
 from handoff.deterministic import DeterministicLLM
 from handoff.engine import EngineError
-from handoff.extract import extract_chunk
+from handoff.extract import ExtractError, extract_chunk
 from handoff.models import Capsule, Conversation, LLM, RunEvent, Turn
 from handoff.select import select
 from handoff.sources import REGISTRY, detect, parse_conversations
@@ -142,6 +142,43 @@ class Pipeline:
             try:
                 findings.extend(extract_chunk(self.llm, extract_model, item))
                 requested_success["extract"] = extract_model
+            except ExtractError:
+                self._emit(
+                    "extracting",
+                    f"chunk {item.idx} returned malformed findings; retrying once",
+                    "warn",
+                )
+                try:
+                    findings.extend(extract_chunk(self.llm, extract_model, item))
+                    requested_success["extract"] = extract_model
+                except EngineError as exc:
+                    warning = (
+                        "stage extract fell back to deterministic extraction "
+                        f"(engine: {exc.kind})"
+                    )
+                    warnings.append(warning)
+                    self._emit("extracting", warning, "warn")
+                    degraded = True
+                    fallback_stages.add("extract")
+                    findings.extend(
+                        extract_chunk(DeterministicLLM(), extract_model, item)
+                    )
+                except ExtractError as exc:
+                    warnings.append(f"extract chunk {item.idx} degraded: {exc}")
+                    degraded = True
+                    fallback_stages.add("extract")
+                    findings.extend(
+                        extract_chunk(DeterministicLLM(), extract_model, item)
+                    )
+                except Exception as exc:
+                    if type(self.llm) is DeterministicLLM:
+                        raise
+                    warnings.append(f"extract chunk {item.idx} degraded: {exc}")
+                    degraded = True
+                    fallback_stages.add("extract")
+                    findings.extend(
+                        extract_chunk(DeterministicLLM(), extract_model, item)
+                    )
             except EngineError as exc:
                 warning = (
                     "stage extract fell back to deterministic extraction "

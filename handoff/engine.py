@@ -149,6 +149,8 @@ def installed_models(
         if not isinstance(name, str) or not name:
             raise _ProtocolError("model entry had no string name")
         models.add(name)
+        if name.endswith(":latest"):
+            models.add(name.removesuffix(":latest"))
     return models
 
 
@@ -322,7 +324,6 @@ class ModelRunner:
             and candidate != model
             and config.RATES.get(candidate, (0.0, 0.0, 8.0))[2] < need
         ]
-        candidates.sort(key=lambda name: config.RATES.get(name, (0.0, 0.0, 8.0))[2])
         for candidate in candidates:
             candidate_need = config.RATES.get(candidate, (0.0, 0.0, 8.0))[2]
             if self.governor.clearance(candidate_need):

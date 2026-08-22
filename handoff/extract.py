@@ -10,7 +10,29 @@ from handoff.models import KINDS, Chunk, Finding, LLM
 PROMPT_HEADER = """Extract concise findings from the conversation excerpt.
 Return only a JSON array, no preamble or commentary. Each item must have kind,
 text, and conf. Valid kinds: goal, decision, fact, preference, constraint,
-open_thread. Keep each finding to one line."""
+open_thread. Keep each finding to one line.
+
+Authority rules:
+- User statements are authoritative for goals, decisions, preferences, scope,
+  constraints, approvals, and deadlines.
+- An assistant question, suggestion, recommendation, or proposed future phase is
+  NOT a decision unless a later user message explicitly approves or adopts it.
+- A user's question is not approval. Negated, rejected, and tentative choices
+  are not affirmative decisions. Apply polarity and chronology: the latest
+  explicit user statement about a choice controls.
+- Want, prefer, should, evaluate, discuss, and consider language is not a
+  settled decision. Require explicit approve/decide/will/must/keep/use language
+  or an unambiguous imperative. Treat "will" as settled only with a concrete
+  action such as use/adopt/choose/keep/retain/migrate/ship. Match every specific
+  subject token; a shared generic word (such as server) is not enough.
+- Later user statements override earlier suggestions. Explicit out-of-scope
+  constraints must not be emitted as decisions or goals unless the user later
+  explicitly approves that same work or puts it back in scope.
+- Out-of-scope declarations must themselves be affirmative and declarative,
+  never questions, tentative suggestions, or negated statements.
+- Preserve explicit dates, deadlines, quantities, and rollout limits.
+- Do not infer a person's, company's, or team's identity from the project topic.
+  Only emit identity as a fact when a user explicitly states it."""
 
 
 class ExtractError(ValueError):
