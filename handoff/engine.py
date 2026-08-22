@@ -33,6 +33,15 @@ class _ProtocolError(ValueError):
     """Internal marker for syntactically valid HTTP with invalid API data."""
 
 
+class ModelProbeError(Exception):
+    """Typed CLI preflight failure: unreachable, HTTP, or protocol."""
+
+    def __init__(self, message: str, *, kind: str, status: int | None = None):
+        super().__init__(message)
+        self.kind = kind
+        self.status = status
+
+
 def free_ram_gb() -> float:
     """Return best available memory bytes as GiB, or infinity if unsupported."""
     system = platform.system()
@@ -124,6 +133,49 @@ def _json_request(
     return value
 
 
+def installed_models(
+    base_url: str = config.OLLAMA_URL, *, timeout: float = 2.0
+) -> set[str]:
+    """Fast `/api/tags` probe used by CLI preflight and live model display."""
+    payload = _json_request(base_url.rstrip("/"), "/api/tags", timeout=timeout)
+    rows = payload.get("models", [])
+    if not isinstance(rows, list):
+        raise _ProtocolError("models field was not an array")
+    models: set[str] = set()
+    for item in rows:
+        if not isinstance(item, dict):
+            raise _ProtocolError("model entry was not an object")
+        name = item.get("name") or item.get("model")
+        if not isinstance(name, str) or not name:
+            raise _ProtocolError("model entry had no string name")
+        models.add(name)
+    return models
+
+
+def probe_models(
+    base_url: str = config.OLLAMA_URL, *, timeout: float = 2.0
+) -> set[str]:
+    """Probe tags while preserving whether Ollama was unreachable or answered."""
+    try:
+        return installed_models(base_url, timeout=timeout)
+    except urllib.error.HTTPError as exc:
+        status = exc.code
+        exc.close()
+        raise ModelProbeError(
+            f"/api/tags returned HTTP {status}", kind="http", status=status
+        ) from exc
+    except _ProtocolError as exc:
+        raise ModelProbeError(str(exc), kind="protocol") from exc
+    except (
+        urllib.error.URLError,
+        socket.timeout,
+        TimeoutError,
+        ConnectionError,
+        OSError,
+    ) as exc:
+        raise ModelProbeError(str(exc), kind="unreachable") from exc
+
+
 class RAMGovernor:
     """Best-effort memory gate; never trusts `/api/ps` as a ready signal.
 
@@ -203,13 +255,7 @@ class ModelRunner:
 
     def _available(self, stage: str, model: str) -> set[str]:
         try:
-            payload = _json_request(self.base_url, "/api/tags", timeout=10)
-            rows = payload.get("models", [])
-            return {
-                str(item.get("name") or item.get("model"))
-                for item in rows
-                if isinstance(item, dict) and (item.get("name") or item.get("model"))
-            }
+            return installed_models(self.base_url, timeout=10)
         except urllib.error.HTTPError as exc:
             exc.close()
             raise EngineError(

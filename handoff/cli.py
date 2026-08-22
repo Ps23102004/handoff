@@ -3,13 +3,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from dataclasses import asdict
 from pathlib import Path
 
 from handoff.capsule import savings_badge
+import handoff.config as config
 from handoff.config import EXTRACT_BUDGET_TOKENS, FAST_PREFS, RATES, STAGE_PREFS, TARGETS
 from handoff.deterministic import DeterministicLLM
+from handoff.engine import ModelProbeError, ModelRunner, probe_models
 from handoff.pipeline import Pipeline
 from handoff.sources.fixture import FIXTURE_TEXT
 
@@ -69,19 +72,54 @@ def _event(event) -> None:
     print(f"[{event.stage}] {event.msg}", file=sys.stderr)
 
 
+def _base_url() -> str:
+    return os.environ.get("HANDOFF_OLLAMA_URL", config.OLLAMA_URL).rstrip("/")
+
+
+def _ollama_guidance(base_url: str) -> str:
+    address = base_url.removeprefix("http://").removeprefix("https://")
+    return f"Ollama isn't running on {address} — start it, or use --no-llm"
+
+
+def _probe_failure_message(
+    base_url: str, error: ModelProbeError, *, fallback: bool = True
+) -> str:
+    if error.kind == "unreachable":
+        return _ollama_guidance(base_url)
+    address = base_url.removeprefix("http://").removeprefix("https://")
+    if error.kind == "http":
+        detail = f"/api/tags returned HTTP {error.status}"
+    else:
+        detail = f"/api/tags returned an invalid response: {error}"
+    outcome = "using deterministic fallback" if fallback else "model availability is unknown"
+    return f"Ollama is reachable on {address}, but {detail} — {outcome}"
+
+
 def _capsule(args) -> int:
-    if not args.no_llm:
-        print(
-            "engine wiring pending (milestone 3) — running deterministic",
-            file=sys.stderr,
-        )
+    prefs = _prefs(args)
+    preflight_warning: str | None = None
+    if args.no_llm:
+        llm = DeterministicLLM()
+    else:
+        base_url = _base_url()
+        try:
+            probe_models(base_url, timeout=2)
+            llm = ModelRunner(prefs, on_event=_event, base_url=base_url)
+        except ModelProbeError as exc:
+            guidance = _probe_failure_message(base_url, exc)
+            print(guidance, file=sys.stderr)
+            preflight_warning = guidance
+            llm = DeterministicLLM()
     capsule = Pipeline(
-        DeterministicLLM(),
-        _prefs(args),
+        llm,
+        prefs,
         budget=args.budget,
         target=args.target,
         on_event=_event,
     ).run(_input(args))
+    if preflight_warning:
+        capsule.warnings.append(preflight_warning)
+        capsule.degraded = True
     rendered = json.dumps(asdict(capsule), ensure_ascii=False, indent=2) if args.json else capsule.markdown
     if args.output:
         Path(args.output).write_text(rendered + "\n", encoding="utf-8")
@@ -96,6 +134,14 @@ def _capsule(args) -> int:
 
 
 def _models() -> int:
+    base_url = _base_url()
+    probe_error: ModelProbeError | None = None
+    try:
+        present = probe_models(base_url, timeout=2)
+    except ModelProbeError as exc:
+        probe_error = exc
+        print(_probe_failure_message(base_url, exc, fallback=False))
+        present = set()
     for stage, chain in STAGE_PREFS.items():
         entries = []
         for model in chain:
@@ -105,7 +151,11 @@ def _models() -> int:
                 if rate
                 else "rate unknown"
             )
-            entries.append(f"{model} ({detail})")
+            if probe_error:
+                status = "UNKNOWN"
+            else:
+                status = "resolved" if model in present else "MISSING"
+            entries.append(f"{model} [{status}] ({detail})")
         print(f"{stage}: {' -> '.join(entries)}")
     return 0
 

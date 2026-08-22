@@ -30,13 +30,14 @@ from handoff.sources.fixture import FIXTURE_TEXT
 class FakeOllama:
     """A scripted Ollama-shaped server bound exclusively to loopback."""
 
-    def __init__(self, behaviors=None, available=None):
+    def __init__(self, behaviors=None, available=None, tags_behavior="happy"):
         self.behaviors = dict(behaviors or {})
         self.available = list(available or self.behaviors or ["test-model"])
         self.loaded: list[str] = []
         self.faults: list[str] = []
         self.requests: list[dict] = []
         self.calls: dict[str, int] = {}
+        self.tags_behavior = tags_behavior
         self.inflight = 0
         self.max_inflight = 0
         self.inflight_lock = threading.Lock()
@@ -74,7 +75,16 @@ class FakeOllama:
             def do_GET(self):
                 self._record()
                 if self.path == "/api/tags":
-                    self._json({"models": [{"name": model} for model in owner.available]})
+                    if owner.tags_behavior == "malformed":
+                        raw = b"not json"
+                        self.send_response(200)
+                        self.send_header("Content-Length", str(len(raw)))
+                        self.end_headers()
+                        self.wfile.write(raw)
+                    elif isinstance(owner.tags_behavior, int):
+                        self._json({"error": "tags rejected"}, owner.tags_behavior)
+                    else:
+                        self._json({"models": [{"name": model} for model in owner.available]})
                 elif self.path == "/api/ps":
                     self._json({"models": [{"name": model} for model in owner.loaded]})
                 else:
@@ -128,6 +138,9 @@ class FakeOllama:
                 if behavior == "empty_once" and owner.calls[model] > 1:
                     behavior = "happy"
                 if behavior == "404_once":
+                    self._json({"error": "missing"}, 404)
+                    return
+                if behavior == "always404":
                     self._json({"error": "missing"}, 404)
                     return
                 if behavior == "prefill_stall":
@@ -476,6 +489,31 @@ class EngineTests(unittest.TestCase):
             golden.parent.mkdir(exist_ok=True)
             golden.write_text(markdown, encoding="utf-8")
         self.assertEqual(markdown, golden.read_text(encoding="utf-8").rstrip("\n"))
+
+    def test_pipeline_synthesize_404_falls_back_to_deterministic(self):
+        prefs = {
+            "select": ["embed"],
+            "extract": ["extract"],
+            "synthesize": ["synthesize"],
+        }
+        with FakeOllama(
+            {"embed": "happy", "extract": "happy", "synthesize": "always404"}
+        ) as fake, patch("handoff.engine.free_ram_gb", return_value=math.inf):
+            capsule = Pipeline(
+                ModelRunner(prefs, base_url=fake.base_url), prefs, 12000, "chatgpt"
+            ).run(FIXTURE_TEXT)
+        self.assertTrue(capsule.degraded)
+        self.assertIn("synthesize=deterministic", capsule.model_chain)
+        self.assertTrue(
+            any(
+                warning == "stage synthesize fell back to deterministic synthesis (engine: missing)"
+                for warning in capsule.warnings
+            )
+        )
+        golden = Path(__file__).with_name("golden") / "capsule_chatgpt.md"
+        self.assertEqual(
+            capsule.markdown, golden.read_text(encoding="utf-8").rstrip("\n")
+        )
 
 
 if __name__ == "__main__":

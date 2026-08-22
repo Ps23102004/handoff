@@ -50,13 +50,12 @@ def _first_array(text: str) -> str:
 
 def extract_chunk(llm: LLM, model: str, chunk: Chunk) -> list[Finding]:
     prompt = f"{PROMPT_HEADER}\n\nCONVERSATION EXCERPT:\n{chunk.text}"
+    response = llm.generate(
+        model, prompt, json_mode=True, hint="stage:extract"
+    )
     try:
         value = json.loads(
-            _first_array(
-                llm.generate(
-                    model, prompt, json_mode=True, hint="stage:extract"
-                )
-            )
+            _first_array(response)
         )
         if not isinstance(value, list):
             raise ValueError("not a list")

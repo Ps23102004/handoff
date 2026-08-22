@@ -6,6 +6,7 @@ import time
 from handoff.capsule import build_capsule, coherent_tail
 from handoff.config import EXTRACT_BUDGET_TOKENS
 from handoff.deterministic import DeterministicLLM
+from handoff.engine import EngineError
 from handoff.extract import extract_chunk
 from handoff.models import Capsule, Conversation, LLM, RunEvent, Turn
 from handoff.select import select
@@ -103,7 +104,21 @@ class Pipeline:
         try:
             selected, selection_stats = select(conv.turns and [conv] or [], self.llm, select_model, self.budget)
             requested_success["select"] = select_model
+        except EngineError as exc:
+            warning = (
+                f"stage select fell back to deterministic selection "
+                f"(engine: {exc.kind})"
+            )
+            warnings.append(warning)
+            self._emit("selecting", warning, "warn")
+            degraded = True
+            fallback_stages.add("select")
+            selected, selection_stats = select(
+                conv.turns and [conv] or [], DeterministicLLM(), select_model, self.budget
+            )
         except Exception as exc:
+            if type(self.llm) is DeterministicLLM:
+                raise
             warnings.append(f"select degraded: {exc}")
             degraded = True
             fallback_stages.add("select")
@@ -127,14 +142,25 @@ class Pipeline:
             try:
                 findings.extend(extract_chunk(self.llm, extract_model, item))
                 requested_success["extract"] = extract_model
+            except EngineError as exc:
+                warning = (
+                    "stage extract fell back to deterministic extraction "
+                    f"(engine: {exc.kind})"
+                )
+                warnings.append(warning)
+                self._emit("extracting", warning, "warn")
+                degraded = True
+                fallback_stages.add("extract")
+                findings.extend(
+                    extract_chunk(DeterministicLLM(), extract_model, item)
+                )
             except Exception as exc:
+                if type(self.llm) is DeterministicLLM:
+                    raise
                 warnings.append(f"extract chunk {item.idx} degraded: {exc}")
                 degraded = True
                 fallback_stages.add("extract")
-                try:
-                    findings.extend(extract_chunk(DeterministicLLM(), extract_model, item))
-                except Exception as fallback_exc:
-                    warnings.append(f"extract chunk {item.idx} skipped: {fallback_exc}")
+                findings.extend(extract_chunk(DeterministicLLM(), extract_model, item))
 
         synth_model = self._model("synthesize", "deterministic-synthesize")
         called_stages.add("synthesize")
@@ -143,17 +169,27 @@ class Pipeline:
         try:
             sections = synthesize(self.llm, synth_model, findings, conv, synth_stats)
             requested_success["synthesize"] = synth_model
+        except EngineError as exc:
+            warning = (
+                "stage synthesize fell back to deterministic synthesis "
+                f"(engine: {exc.kind})"
+            )
+            warnings.append(warning)
+            self._emit("synthesizing", warning, "warn")
+            degraded = True
+            fallback_stages.add("synthesize")
+            sections = synthesize(
+                DeterministicLLM(), synth_model, findings, conv, synth_stats
+            )
         except Exception as exc:
+            if type(self.llm) is DeterministicLLM:
+                raise
             warnings.append(f"synthesize degraded: {exc}")
             degraded = True
             fallback_stages.add("synthesize")
-            try:
-                sections = synthesize(
-                    DeterministicLLM(), synth_model, findings, conv, synth_stats
-                )
-            except Exception as fallback_exc:
-                warnings.append(f"synthesize fallback degraded: {fallback_exc}")
-                sections = {"the_user": "- No structured summary was available."}
+            sections = synthesize(
+                DeterministicLLM(), synth_model, findings, conv, synth_stats
+            )
 
         target = self.target if self.target in ("chatgpt", "claude", "gemini", "generic") else "generic"
         if target != self.target:
