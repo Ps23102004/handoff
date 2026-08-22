@@ -1,17 +1,38 @@
 """Adapter registry — detect() picks a format, parse_conversations() walks it."""
 from __future__ import annotations
 
+from contextvars import ContextVar
+from typing import Callable
+
 from handoff.models import Conversation
 
 
 class Adapter:
     """One input format: a detect function and a parse function."""
 
-    def __init__(self, kind: str, detect_fn, parse_fn):
+    def __init__(
+        self,
+        kind: str,
+        detect_fn: Callable[[bytes | str], bool],
+        parse_fn: Callable[[bytes | str], list[Conversation]],
+    ):
         self.kind = kind
         self.detect = detect_fn
         self.parse = parse_fn
-        self.warnings: list[str] = []
+        # Parsers run under ThreadingHTTPServer later in the pipeline. Keeping
+        # warnings in the current execution context prevents concurrent calls
+        # from overwriting one another while preserving Adapter.warnings.
+        self._warnings: ContextVar[tuple[str, ...]] = ContextVar(
+            f"handoff_{kind}_warnings", default=()
+        )
+
+    @property
+    def warnings(self) -> list[str]:
+        return list(self._warnings.get())
+
+    @warnings.setter
+    def warnings(self, value: list[str]) -> None:
+        self._warnings.set(tuple(value))
 
 
 def detect(data: bytes | str) -> str:

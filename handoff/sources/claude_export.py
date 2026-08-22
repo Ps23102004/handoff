@@ -11,13 +11,15 @@ from handoff.sources.registry import Adapter
 def _try_unzip(data: bytes) -> bytes:
     """If *data* is a ZIP containing conversations.json, return that file's bytes."""
     try:
-        zf = zipfile.ZipFile(io.BytesIO(data))
-    except (zipfile.BadZipFile, Exception):
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            names = zf.namelist()
+            if "conversations.json" not in names:
+                raise ValueError(f"ZIP lacks conversations.json; has: {names}")
+            return zf.read("conversations.json")
+    except zipfile.BadZipFile:
         return b""
-    names = zf.namelist()
-    if "conversations.json" not in names:
-        raise ValueError(f"ZIP lacks conversations.json; has: {names}")
-    return zf.read("conversations.json")
+    except (KeyError, OSError, RuntimeError) as exc:
+        raise ValueError(f"cannot read conversations.json from ZIP: {exc}") from exc
 
 
 _SENDER_MAP = {"human": "user", "assistant": "assistant"}
@@ -26,24 +28,19 @@ _SENDER_MAP = {"human": "user", "assistant": "assistant"}
 def _detect(data: bytes | str) -> bool:
     raw = data if isinstance(data, bytes) else data.encode()
     try:
-        zf = zipfile.ZipFile(io.BytesIO(raw))
-        if "conversations.json" in zf.namelist():
-            # Peek inside to confirm Claude shape (has uuid field).
-            try:
-                inner = json.loads(zf.read("conversations.json")[:4096])
-                if isinstance(inner, list) and inner and "uuid" in inner[0]:
-                    return True
-            except (json.JSONDecodeError, ValueError):
-                pass
-    except (zipfile.BadZipFile, Exception):
-        pass
-    # Raw JSON array where items have "uuid" and "chat_messages".
-    try:
-        obj = json.loads(raw[:4096])
-    except (json.JSONDecodeError, ValueError):
+        inner = _try_unzip(raw)
+        obj = json.loads(inner if inner else raw)
+    except (json.JSONDecodeError, UnicodeDecodeError, ValueError, TypeError):
         return False
-    return (isinstance(obj, list) and obj and "uuid" in obj[0]
-            and "chat_messages" in obj[0])
+    return (
+        isinstance(obj, list)
+        and any(
+            isinstance(item, dict)
+            and "uuid" in item
+            and "chat_messages" in item
+            for item in obj
+        )
+    )
 
 
 def _parse(data: bytes | str) -> list[Conversation]:
@@ -55,23 +52,52 @@ def _parse(data: bytes | str) -> list[Conversation]:
     convs: list[Conversation] = []
     all_warnings: list[str] = []
 
+    if not isinstance(items, list):
+        ADAPTER.warnings = ["top-level export is not an array"]
+        return []
+
     for i, item in enumerate(items):
-        title = item.get("name") or "(untitled)"
-        conv_id = item.get("uuid") or f"claude-{i}"
-        ts_base = item.get("created_at")  # already ISO str or None
+        if not isinstance(item, dict):
+            all_warnings.append(f"conversation item {i} is not an object")
+            continue
+        if "chat_messages" not in item:
+            all_warnings.append(f"conversation item {i} has no chat_messages field")
+            continue
+        raw_title = item.get("name")
+        title = raw_title if isinstance(raw_title, str) and raw_title else "(untitled)"
+        raw_id = item.get("uuid")
+        conv_id = raw_id if isinstance(raw_id, str) and raw_id else f"claude-{i}"
+        raw_ts = item.get("created_at")
+        ts_base = raw_ts if isinstance(raw_ts, str) else None
 
         turns: list[Turn] = []
-        for msg in item.get("chat_messages") or []:
+        raw_messages = item.get("chat_messages", [])
+        if not isinstance(raw_messages, list):
+            all_warnings.append(f"chat_messages in {conv_id} is not an array")
+            messages = []
+        else:
+            messages = raw_messages
+        for msg_idx, msg in enumerate(messages):
+            if not isinstance(msg, dict):
+                all_warnings.append(f"message {msg_idx} in {conv_id} is not an object")
+                continue
             sender = msg.get("sender", "")
+            if not isinstance(sender, str):
+                all_warnings.append(f"sender in message {msg_idx} of {conv_id} is not a string")
+                continue
             role = _SENDER_MAP.get(sender)
             if role is None:
-                if sender:
-                    all_warnings.append(f"unknown sender {sender!r} in {conv_id}")
+                all_warnings.append(f"unknown sender {sender!r} in {conv_id}")
                 continue
-            text = (msg.get("text") or "").strip()
+            raw_text = msg.get("text")
+            if raw_text is not None and not isinstance(raw_text, str):
+                all_warnings.append(f"message {msg_idx} text in {conv_id} is not a string")
+                continue
+            text = (raw_text or "").strip()
             if not text:
                 continue
-            ts = msg.get("created_at") or ts_base
+            raw_msg_ts = msg.get("created_at")
+            ts = raw_msg_ts if isinstance(raw_msg_ts, str) and raw_msg_ts else ts_base
             turns.append(Turn(role=role, text=text, ts=ts))
 
         convs.append(Conversation(id=conv_id, title=title, source="claude_export", turns=turns))
