@@ -41,6 +41,7 @@ KEEP_CLEAR_GB = 4.0          # RAM governor clearance before a big-model stage
 SYNTH_OUT_MAX_CHARS = 3200   # capsule body ceiling before hard trim
 PORT = 8799
 DEADLINE_MARGIN = 1.5        # deadline = est_time * margin + 60s floor
+MIN_DEADLINE_S = 60.0        # patchable in loopback stall tests
 
 TARGETS = ("chatgpt", "claude", "gemini", "generic")
 
@@ -50,4 +51,4 @@ def deadline_s(model: str, prompt_chars: int, out_chars: int = 4000) -> float:
     stalled. Prompt chars -> prefill time, out chars -> generation time."""
     pre, gen, _ = RATES.get(model, (150.0, 20.0, 8.0))
     est = (prompt_chars / 3.6) / max(pre, 1) + (out_chars / 3.6) / max(gen, 1)
-    return max(est * DEADLINE_MARGIN, 60.0)
+    return max(est * DEADLINE_MARGIN, MIN_DEADLINE_S)
