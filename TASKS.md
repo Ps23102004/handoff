@@ -88,14 +88,14 @@ otherwise, acceptance ends with
 ### P0.4 Composition decision and brief
 
 - Depends: P0.3a, P0.3b, P0.3c
-- Status: expansion gate; after review, replace `CHOSEN` below with one literal
-  basename before dispatch.
-- Allowed after expansion: `.impeccable/mocks/CHOSEN.json`,
+- Status: dispatchable; independent review selected Continuity Flow.
+- Allowed: `.impeccable/mocks/continuity-flow.json`,
   `.impeccable/surfaces/handoff-static-index-html.md`
-- Deliver: delegated choice, approved sidecar, component/material/type/motion
-  inventory, and implementation medium for every major ingredient.
-- Accept commands after expansion: JSON assertion that exactly one sidecar has
-  `approved:true`; `test -s .impeccable/surfaces/handoff-static-index-html.md`;
+- Deliver: approved Flow sidecar; component/material/type/motion inventory;
+  implementation medium for every major ingredient; Studio evidence/editor and
+  Lens run-inspector carry-forward decisions.
+- Accept commands: `python3 -c "import glob,json; p=[x for x in glob.glob('.impeccable/mocks/*.json') if json.load(open(x))['approved']]; assert p == ['.impeccable/mocks/continuity-flow.json'], p"`;
+  `test -s .impeccable/surfaces/handoff-static-index-html.md`;
   `git diff --check`.
 
 ## Phase 1 — Foundation
