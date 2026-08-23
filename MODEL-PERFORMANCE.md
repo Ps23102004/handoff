@@ -10,8 +10,10 @@ part of the product evidence. No aggregate quality score is claimed.
 | 2026-08-22 | PRODUCT.md A3 | Qwen 3.8 27B / LOC Claude `--allow-slow` | minimal imperative brief | prefill 96 tok/s; boot estimate 268s; wall 771.97s | failed | warmup passed; no assistant/tool event | graceful unload; +21.8 GiB; zero runners |
 | 2026-08-22 | Plan review A1 | Ornith 1.5 9B / LOC Claude | five docs | prefill 350 tok/s; boot estimate 73s; wall 578.99s | failed | read files; no final event for >5m | graceful unload; +8.7 GiB; zero runners |
 | 2026-08-22 | Plan review A2 | Ornith 1.5 9B / direct Ollama | 6,610 prompt tokens; JSON; 1,800 cap | 88.43s; 348.28 prompt tok/s; 26.72 output tok/s | failed | ignored JSON envelope; visible deliberation truncated | `keep_alive:0`; zero runners |
+| 2026-08-22 | P0.2 executor A1 | Gemma 4 12B `117d0d84cf2a` / LOC Claude, medium | bounded five-file execution packet; 138,603 input / 4,901 output tokens reported by Claude | prefill 206 tok/s; boot estimate 124s; stream TTFT 108.15s; wall 437.32s | failed | read/listed packet files but made no Edit/Write before the 180s no-progress cutoff | graceful PTY interrupt; busy-safe cooldown/unload; lease none; zero runners; 27.5 GiB free |
+| 2026-08-22 | P0.2 executor A2 | Muse Glimmer 30B `ef32a55b4976` / LOC Claude, medium | short imperative five-file execution packet | prefill 96 tok/s; boot estimate 267s; rejected against 180s safety limit | blocked before Claude | correct safety refusal; no event/write/file | graceful warmup unload; lease none; zero runners; 26.0 GiB free |
+| 2026-08-22 | P0.2 protocol smoke | Gemma 4 e2B `e98b54fe1913` / lifecycle-owned direct Ollama 0.32.15 | review-envelope fixture; prompt body retained only as SHA-256 metadata | repeated acceptance 6.4–15.1s including warmup; whole-response JSON fence normalized | passed | returned complete version-1 review envelope; no patch applied | `keep_alive:0` plus owned stop; lease none; zero runners; final 27.9 GiB free |
 
 Future rows use `ORCHESTRATION.md`'s full schema: model digest/version,
 template version, input/output hashes and tokens, context, first event/write,
 tests, fallback/degraded state, dimension results, repair count, and cleanup.
-
