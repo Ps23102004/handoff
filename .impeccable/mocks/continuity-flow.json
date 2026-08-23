@@ -1,0 +1,17 @@
+{
+  "seed_key": "fb3a994b",
+  "direction": "continuity-flow",
+  "mode": "operate",
+  "approved": true,
+  "rationale": "Makes handoff's differentiator—the inspectable transformation from source to trustworthy capsule—the spatial center of the product. Every displayed conversation and metric is visibly labeled synthetic and illustrative.",
+  "ingredients": [
+    {"name": "layered optical glass", "implementation_medium": "CSS gradients, borders, backdrop-filter, and opaque reduced-transparency fallback"},
+    {"name": "continuity thread", "implementation_medium": "CSS line, stage nodes, and bounded width animation"},
+    {"name": "source controls", "implementation_medium": "semantic HTML form controls with vanilla JavaScript enhancement"},
+    {"name": "capsule preview", "implementation_medium": "semantic article list backed by real seven-section product contract"}
+  ],
+  "responsive_notes": "Three-column chamber becomes a deliberate vertical source-path-result narrative below 900px; every surface remains full width without horizontal overflow.",
+  "accessibility_notes": "Semantic landmarks, labeled range, visible focus, forced-colors borders, legible contrast, and no color-only state.",
+  "motion_notes": "Only the bounded progress filament breathes; prefers-reduced-motion removes it and reduced-transparency replaces blur with opaque navy.",
+  "model_attribution": "orchestrator fallback after gemma4:12b-mlx direct envelope failures and gemma4:e4b-mlx no-write timeout"
+}
