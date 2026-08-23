@@ -204,6 +204,38 @@ See [SPEC.md](SPEC.md) for data contracts, server API, invariants, and security
 boundaries. See [QUALITY-LOG.md](QUALITY-LOG.md) for measured model runs and
 candid fidelity limitations.
 
+## Local development seats
+
+Project contributors can run a bounded local-model review or patch proposal
+without leaving a model resident or allowing model output to edit the checkout:
+
+```sh
+python3 tools/local-seat.py run \
+  --transport direct --model gemma4:e2b-mlx --task review-example \
+  --inline 'Return {"version":1,"kind":"review","verdict":"pass","findings":[]}.' \
+  --expect review --no-apply --total-timeout 180
+python3 tools/local-seat.py status --expect-clean
+```
+
+The runner refuses a non-empty LOC baseline, delegates loading and graceful
+unloading to `llm-session`, bounds prompts/output/time, validates a complete
+versioned JSON envelope, and records only redacted hashes and timings under the
+user cache directory. V1 never applies a model-produced patch automatically.
+The `claude` transport runs the same packet through LOC; `direct` is intended
+for models whose large Claude Code boot prompt is too slow.
+
+Design compositions are rendered reproducibly with an owned ephemeral
+loopback server and the installed Chrome/Chromium binary:
+
+```sh
+python3 tools/render-comp.py .impeccable/mocks/example.html \
+  --desktop .impeccable/mocks/example-1440.png \
+  --mobile .impeccable/mocks/example-390.png
+```
+
+See [ORCHESTRATION.md](ORCHESTRATION.md) and [TASKS.md](TASKS.md) for the
+file-bounded execution and review contract.
+
 ## Privacy and security
 
 - Conversation bytes are parsed in-process. Browser uploads are held in RAM,
