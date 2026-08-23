@@ -60,6 +60,8 @@ def _parser() -> argparse.ArgumentParser:
     capsule.add_argument("--json", action="store_true")
     capsule.add_argument("-o", "--output")
     sub.add_parser("models", help="show the configured model chains")
+    doctor = sub.add_parser("doctor", help="run system health checks and diagnostics")
+    doctor.add_argument("--json", action="store_true", help="emit diagnostic report as JSON")
     serve = sub.add_parser("serve", help="start the local browser UI")
     serve.add_argument("--port", type=int, default=config.PORT)
     return parser
@@ -187,6 +189,15 @@ def main(argv: list[str] | None = None) -> int:
             return _capsule(args)
         if args.command == "models":
             return _models()
+        if args.command == "doctor":
+            from handoff.doctor import format_report, run_diagnostics
+
+            report = run_diagnostics()
+            if getattr(args, "json", False):
+                print(json.dumps(report, indent=2, default=str))
+            else:
+                print(format_report(report))
+            return 0 if report.get("ok") else 1
         if not 0 <= args.port <= 65535:
             raise ValueError("port must be between 0 and 65535")
         from handoff.server import serve

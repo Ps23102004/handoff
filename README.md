@@ -14,17 +14,15 @@ reporting approximate token savings and every fallback it used.
 
 ## Highlights
 
-- ChatGPT and Claude export ZIP/JSON adapters, pasted transcripts, and a built-in
-  fixture.
-- Local web UI with conversation picker, target presets, budget control, ETA,
-  progress events, cancellation, copy, and Markdown download.
-- A serialized multi-model pipeline: embeddings select salient chunks, a fast
-  model extracts structured facts, and a quality model synthesizes the capsule.
-- RAM-aware model substitution and rate-derived deadlines for local hardware.
-- Always-emits-a-capsule fallback path when Ollama is down, a model is missing,
-  a response is malformed, or memory is tight.
-- Pure Python standard library. No account, cloud API, telemetry, database, or
-  JavaScript build step.
+- **Apple Liquid Glass Studio UI**: Translucent glassmorphism interface with dark/light themes, real-time Markdown editor, synchronized live preview, and evidence graph badges.
+- **Evidence Graph & Fact Taxonomies**: Structured fact kinds (decisions, deadlines, constraints, scope, context) with confidence scoring and zero-retention excerpt degradation.
+- **Content-Addressable Version Journal**: Optimistic concurrency (CAS) versioning with full undo/redo stacks, line diffs, and section diffs.
+- **Multi-Workspace & Searchable History**: Multi-workspace CRUD, transcript ingestion (Claude Code JSONL, ChatGPT JSON, Markdown, plaintext), full-text search across runs/sources/capsules, and run statistics aggregation.
+- **Versioned `.handoff` Bundles**: Secure export and import of capsules, evidence graphs, and metadata with traversal (`../`, absolute paths) and zip bomb defenses.
+- **100% Local & Multi-Model Routing**: Embeddings selection, Ornith/Qwen/Gemma extraction, Muse synthesis with RAM-governed lifecycle management (`keep_alive: 0`) and deterministic fallback.
+- **Recoverable Task Queue**: Persistent SQLite job queue with atomic worker leases, heartbeat renewals, and dead worker crash recovery.
+- **Zero-Telemetry Observability & Diagnostics**: Local rotating logs with automated secret redaction (API keys, Bearer tokens, private paths) and multi-format diagnostic bundle export.
+- **Daemon Lifecycle & Maintenance**: Background start/stop/status with stale PID reclamation, SHA-256 verified backups with atomic rollback, and isolated uninstallation.
 
 ## Requirements
 

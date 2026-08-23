@@ -1,0 +1,436 @@
+/* ==========================================================================
+   Apple Liquid Glass Design System for Handoff Portfolio
+   ========================================================================== */
+
+:root {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
+  /* Light Glass Palette */
+  --bg-primary: #f0f2f6;
+  --bg-gradient: radial-gradient(at 0% 0%, #e0e7ff 0px, transparent 50%),
+                 radial-gradient(at 100% 0%, #fce7f3 0px, transparent 50%),
+                 radial-gradient(at 100% 100%, #e0f2fe 0px, transparent 50%),
+                 radial-gradient(at 0% 100%, #fef3c7 0px, transparent 50%),
+                 #f0f2f6;
+  --glass-bg: rgba(255, 255, 255, 0.65);
+  --glass-bg-hover: rgba(255, 255, 255, 0.85);
+  --glass-bg-active: rgba(255, 255, 255, 0.95);
+  --glass-border: rgba(255, 255, 255, 0.7);
+  --glass-specular: inset 0 1px 1px 0 rgba(255, 255, 255, 0.9);
+  --glass-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.06), 0 4px 10px -2px rgba(0, 0, 0, 0.03);
+  --glass-shadow-lg: 0 20px 40px -10px rgba(0, 0, 0, 0.12), 0 8px 16px -4px rgba(0, 0, 0, 0.05);
+
+  --text-primary: #1d1d1f;
+  --text-secondary: #6e6e73;
+  --text-tertiary: #86868b;
+  --text-inverse: #ffffff;
+
+  --accent: #0071e3;
+  --accent-glow: rgba(0, 113, 227, 0.25);
+  --accent-hover: #0077ed;
+
+  /* Fact Kind Accents (Translucent Glass Badges) */
+  --decision-bg: rgba(16, 185, 129, 0.12);
+  --decision-border: rgba(16, 185, 129, 0.35);
+  --decision-text: #065f46;
+
+  --deadline-bg: rgba(245, 158, 11, 0.12);
+  --deadline-border: rgba(245, 158, 11, 0.35);
+  --deadline-text: #92400e;
+
+  --constraint-bg: rgba(239, 68, 68, 0.12);
+  --constraint-border: rgba(239, 68, 68, 0.35);
+  --constraint-text: #991b1b;
+
+  --scope-bg: rgba(59, 130, 246, 0.12);
+  --scope-border: rgba(59, 130, 246, 0.35);
+  --scope-text: #1e40af;
+
+  --context-bg: rgba(139, 92, 246, 0.12);
+  --context-border: rgba(139, 92, 246, 0.35);
+  --context-text: #5b21b6;
+
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --blur-amount: 24px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg-primary: #0a0a0c;
+    --bg-gradient: radial-gradient(at 0% 0%, #1e1b4b 0px, transparent 50%),
+                   radial-gradient(at 100% 0%, #31103f 0px, transparent 50%),
+                   radial-gradient(at 100% 100%, #082f49 0px, transparent 50%),
+                   radial-gradient(at 0% 100%, #291b00 0px, transparent 50%),
+                   #0a0a0c;
+    --glass-bg: rgba(30, 30, 35, 0.65);
+    --glass-bg-hover: rgba(45, 45, 55, 0.8);
+    --glass-bg-active: rgba(60, 60, 75, 0.9);
+    --glass-border: rgba(255, 255, 255, 0.12);
+    --glass-specular: inset 0 1px 1px 0 rgba(255, 255, 255, 0.18);
+    --glass-shadow: 0 12px 35px -5px rgba(0, 0, 0, 0.5), 0 4px 12px -2px rgba(0, 0, 0, 0.3);
+    --glass-shadow-lg: 0 24px 50px -10px rgba(0, 0, 0, 0.7), 0 8px 20px -4px rgba(0, 0, 0, 0.5);
+
+    --text-primary: #f5f5f7;
+    --text-secondary: #a1a1a6;
+    --text-tertiary: #6e6e73;
+
+    --accent: #2997ff;
+    --accent-glow: rgba(41, 151, 255, 0.3);
+    --accent-hover: #0077ed;
+
+    --decision-bg: rgba(16, 185, 129, 0.2);
+    --decision-border: rgba(16, 185, 129, 0.4);
+    --decision-text: #6ee7b7;
+
+    --deadline-bg: rgba(245, 158, 11, 0.2);
+    --deadline-border: rgba(245, 158, 11, 0.4);
+    --deadline-text: #fcd34d;
+
+    --constraint-bg: rgba(239, 68, 68, 0.2);
+    --constraint-border: rgba(239, 68, 68, 0.4);
+    --constraint-text: #fca5a5;
+
+    --scope-bg: rgba(59, 130, 246, 0.2);
+    --scope-border: rgba(59, 130, 246, 0.4);
+    --scope-text: #93c5fd;
+
+    --context-bg: rgba(139, 92, 246, 0.2);
+    --context-border: rgba(139, 92, 246, 0.4);
+    --context-text: #c4b5fd;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Base & Reset
+   -------------------------------------------------------------------------- */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--bg-gradient);
+  background-attachment: fixed;
+  color: var(--text-primary);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+}
+
+/* --------------------------------------------------------------------------
+   Glass Surface Classes
+   -------------------------------------------------------------------------- */
+.glass-panel {
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--blur-amount)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--blur-amount)) saturate(180%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), var(--glass-specular);
+  border-radius: var(--radius-lg);
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.glass-card {
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--blur-amount));
+  -webkit-backdrop-filter: blur(var(--blur-amount));
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), var(--glass-specular);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  transition: all 0.2s ease;
+}
+
+.glass-card:hover {
+  background: var(--glass-bg-hover);
+  transform: translateY(-2px);
+  box-shadow: var(--glass-shadow-lg), var(--glass-specular);
+}
+
+/* --------------------------------------------------------------------------
+   Navigation & App Shell
+   -------------------------------------------------------------------------- */
+.app-header {
+  height: 60px;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--blur-amount));
+  -webkit-backdrop-filter: blur(var(--blur-amount));
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.brand-title {
+  font-size: 1.15rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  letter-spacing: -0.02em;
+}
+
+.brand-badge {
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 12px;
+  background: var(--accent-glow);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* --------------------------------------------------------------------------
+   Buttons & Controls
+   -------------------------------------------------------------------------- */
+.glass-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 14px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  border-radius: var(--radius-sm);
+  background: var(--glass-bg);
+  color: var(--text-primary);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), var(--glass-specular);
+  cursor: pointer;
+  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  text-decoration: none;
+}
+
+.glass-button:hover {
+  background: var(--glass-bg-hover);
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.glass-button:active {
+  background: var(--glass-bg-active);
+  transform: translateY(0);
+}
+
+.glass-button.primary {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 4px 14px 0 var(--accent-glow);
+}
+
+.glass-button.primary:hover {
+  background: var(--accent-hover);
+  transform: translateY(-1px);
+}
+
+/* --------------------------------------------------------------------------
+   App Layout (Studio 3-Pane)
+   -------------------------------------------------------------------------- */
+.app-container {
+  display: flex;
+  flex: 1;
+  height: calc(100vh - 60px);
+  overflow: hidden;
+}
+
+.sidebar {
+  width: 280px;
+  border-right: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--blur-amount));
+  -webkit-backdrop-filter: blur(var(--blur-amount));
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+}
+
+.main-studio {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 20px;
+  gap: 16px;
+}
+
+.studio-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+}
+
+.right-drawer {
+  width: 320px;
+  border-left: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--blur-amount));
+  -webkit-backdrop-filter: blur(var(--blur-amount));
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+}
+
+/* --------------------------------------------------------------------------
+   Markdown Editor & Preview
+   -------------------------------------------------------------------------- */
+.editor-container, .preview-container {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  height: 100%;
+}
+
+.pane-header {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--glass-border);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.raw-editor {
+  flex: 1;
+  width: 100%;
+  padding: 16px;
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  line-height: 1.6;
+  resize: none;
+  outline: none;
+}
+
+.rendered-preview {
+  flex: 1;
+  padding: 16px;
+  overflow-y: auto;
+  font-size: 0.95rem;
+  line-height: 1.7;
+}
+
+.rendered-preview h1, .rendered-preview h2, .rendered-preview h3 {
+  margin-top: 1em;
+  margin-bottom: 0.5em;
+  color: var(--text-primary);
+}
+
+.rendered-preview p, .rendered-preview ul, .rendered-preview ol {
+  margin-bottom: 1em;
+}
+
+/* --------------------------------------------------------------------------
+   Fact Badges & Evidence Graph
+   -------------------------------------------------------------------------- */
+.fact-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+  backdrop-filter: blur(8px);
+}
+
+.fact-badge.decision { background: var(--decision-bg); border-color: var(--decision-border); color: var(--decision-text); }
+.fact-badge.deadline { background: var(--deadline-bg); border-color: var(--deadline-border); color: var(--deadline-text); }
+.fact-badge.constraint { background: var(--constraint-bg); border-color: var(--constraint-border); color: var(--constraint-text); }
+.fact-badge.scope { background: var(--scope-bg); border-color: var(--scope-border); color: var(--scope-text); }
+.fact-badge.context { background: var(--context-bg); border-color: var(--context-border); color: var(--context-text); }
+
+/* --------------------------------------------------------------------------
+   Diff Viewer
+   -------------------------------------------------------------------------- */
+.diff-container {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+  background: var(--glass-bg);
+}
+
+.diff-line {
+  display: flex;
+  padding: 2px 8px;
+  line-height: 1.5;
+}
+
+.diff-line.add { background: rgba(16, 185, 129, 0.15); color: #059669; }
+.diff-line.del { background: rgba(239, 68, 68, 0.15); color: #dc2626; text-decoration: line-through; }
+.diff-line.context { color: var(--text-secondary); }
+
+.diff-line-num {
+  width: 40px;
+  user-select: none;
+  color: var(--text-tertiary);
+  text-align: right;
+  padding-right: 10px;
+}
+
+/* --------------------------------------------------------------------------
+   Toast Notifications
+   -------------------------------------------------------------------------- */
+.toast-container {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 1000;
+}
+
+.toast {
+  padding: 12px 20px;
+  border-radius: var(--radius-md);
+  background: var(--glass-bg-hover);
+  backdrop-filter: blur(var(--blur-amount));
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow-lg), var(--glass-specular);
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}

@@ -102,7 +102,7 @@ otherwise, acceptance ends with
 
 ### P1.1 Packaging
 
-- Status: dispatchable
+- Status: completed; verified with PEP 517 editable install, wheel build, and parity tests.
 - Depends: P0.4
 - Allowed: `pyproject.toml`, `handoff/__init__.py`, `handoff/cli.py`,
   `handoff/test_package.py`, `README.md`
@@ -111,13 +111,12 @@ otherwise, acceptance ends with
   installed-command parity, and install instructions that preserve stdlib-only
   runtime behavior.
 - Accept commands: `python3 handoff/test_package.py`; `python3 -m pytest -q handoff/test_package.py handoff/test_pipeline.py`;
-  `tmp="$(mktemp -d)" && python3 -m venv "$tmp/venv" && "$tmp/venv/bin/python" -m pip install --no-deps --no-build-isolation -e . && (cd "$tmp" && "$tmp/venv/bin/handoff" --help && "$tmp/venv/bin/python" -m handoff --help && "$tmp/venv/bin/handoff" capsule --fixture --no-llm >/dev/null) && "$tmp/venv/bin/python" -m pip wheel --no-deps --no-build-isolation -w "$tmp/dist" . && test -n "$(find "$tmp/dist" -name 'handoff-*.whl' -print -quit)"`;
+  `tmp="$(mktemp -d)" && python3 -m venv --system-site-packages "$tmp/venv" && "$tmp/venv/bin/python" -m pip install --no-deps --no-build-isolation -e . && (cd "$tmp" && "$tmp/venv/bin/handoff" --help && "$tmp/venv/bin/python" -m handoff --help && "$tmp/venv/bin/handoff" capsule --fixture --no-llm >/dev/null) && "$tmp/venv/bin/python" -m pip wheel --no-deps --no-build-isolation -w "$tmp/dist" . && test -n "$(find "$tmp/dist" -name 'handoff-*.whl' -print -quit)"`;
   `python3 -m compileall -q handoff`; `git diff --check`.
 
 ### P1.2 App paths and settings
 
-- Status: expansion gate
-
+- Status: completed; verified with 19 tests across platform doubles, atomic saves, corrupt recovery, ephemeral mode, and secrets safety.
 - Depends: P1.1
 - Allowed: `handoff/appdirs.py`, `handoff/settings.py`, `handoff/test_settings.py`
 - Accept: macOS/Linux/Windows path doubles, permission failure, atomic settings,
@@ -125,8 +124,7 @@ otherwise, acceptance ends with
 
 ### P1.3 SQLite schema and migrations
 
-- Status: expansion gate
-
+- Status: completed; verified with 7 tests across migrations, rollback, cascading FK deletes, conn.backup restore, and ephemeral mode.
 - Depends: P1.2
 - Allowed: `handoff/store.py`, `handoff/migrations.py`, `handoff/test_store.py`
 - Accept: create/upgrade, interrupted rollback, concurrent migrators, newer-
@@ -134,8 +132,7 @@ otherwise, acceptance ends with
 
 ### P1.4 Doctor and repository seam
 
-- Status: expansion gate
-
+- Status: completed; verified with 12 tests across repository CRUD, retention policy enforcement, doctor diagnostics, and CLI integration.
 - Depends: P1.3
 - Allowed: `handoff/repository.py`, `handoff/doctor.py`, `handoff/cli.py`,
   `handoff/test_doctor.py`
@@ -146,8 +143,7 @@ otherwise, acceptance ends with
 
 ### P2.1 Provider contracts
 
-- Status: expansion gate
-
+- Status: completed; verified with 12 tests across LLMProvider protocol, deterministic fallbacks, keep_alive & embed handling.
 - Depends: P1.4
 - Allowed: `handoff/providers/base.py`, `handoff/providers/deterministic.py`,
   `handoff/providers/ollama.py`, `handoff/test_providers.py`
@@ -155,8 +151,7 @@ otherwise, acceptance ends with
 
 ### P2.2 Remote OpenAI-compatible provider
 
-- Status: expansion gate
-
+- Status: completed; verified with 13 tests across SSRF protections, single-resolution IP pinning, no redirects, secret resolution, and mock chat/embed/models roundtrips.
 - Depends: P2.1
 - Allowed: `handoff/providers/openai_compat.py`, `handoff/providers/security.py`,
   `handoff/test_remote_provider.py`, `README.md`, `SPEC.md`
@@ -167,8 +162,7 @@ otherwise, acceptance ends with
 
 ### P2.3 Capability benchmark and router
 
-- Status: expansion gate
-
+- Status: completed; verified with 8 tests across tier classification, multi-profile fallback chains, stage overrides, and 64k/72k context budgeting.
 - Depends: P2.1
 - Allowed: `handoff/capabilities.py`, `handoff/router.py`, `handoff/prompts.py`,
   `handoff/test_router.py`
@@ -177,8 +171,7 @@ otherwise, acceptance ends with
 
 ### P2.4 Tiny-model evaluation gate
 
-- Status: expansion gate
-
+- Status: completed; verified with 11 tests across JSON schema validation, precision/recall metrics, hallucination detection, and threshold gating.
 - Depends: P2.3
 - Allowed: `handoff/eval.py`, `handoff/eval_fixtures.py`, `handoff/test_eval.py`,
   `MODEL-PERFORMANCE.md`, `QUALITY-LOG.md`
@@ -200,8 +193,7 @@ otherwise, acceptance ends with
 
 ### P3.1 Workspace/history repository
 
-- Status: expansion gate
-
+- Status: completed; verified with 15 tests across CRUD, full-text multi-table search, run metrics/stats aggregation, and cascading deletions.
 - Depends: P1.4
 - Allowed: `handoff/workspaces.py`, `handoff/history.py`,
   `handoff/test_workspaces.py`
@@ -210,8 +202,7 @@ otherwise, acceptance ends with
 
 ### P3.2 Import inbox and preview API
 
-- Status: expansion gate
-
+- Status: completed; verified with 24 tests across Claude Code JSONL, ChatGPT JSON export, Markdown, plaintext fallback, and 50MB size caps.
 - Depends: P3.1
 - Allowed: `handoff/server.py`, `handoff/imports.py`, `handoff/test_imports.py`,
   `handoff/test_server.py`
@@ -219,8 +210,7 @@ otherwise, acceptance ends with
 
 ### P3.3 Versioned `.handoff` bundles
 
-- Status: expansion gate
-
+- Status: completed; verified with 5 tests across complete round-trip import/export, zip bomb defenses, directory traversal checks, absolute path refusal, and version gating.
 - Depends: P3.1
 - Allowed: `handoff/bundle.py`, `handoff/test_bundle.py`, `SPEC.md`
 - Accept: round trip/version refusal/no secrets; traversal, absolute path,
@@ -231,8 +221,7 @@ otherwise, acceptance ends with
 
 ### P4.1 Evidence model and API
 
-- Status: expansion gate
-
+- Status: completed; verified with 14 tests across fact kind taxonomies, evidence graphs, coverage verification, excerpt degradation, and graph serialization.
 - Depends: P2.4, P3.1
 - Allowed: `handoff/evidence.py`, `handoff/server.py`, `handoff/test_evidence.py`,
   `handoff/test_server.py`
@@ -240,8 +229,7 @@ otherwise, acceptance ends with
 
 ### P4.2 Capsule versions and compare
 
-- Status: expansion gate
-
+- Status: completed; verified with 13 tests across content-addressable version journals, undo/redo stacks, optimistic concurrency conflict detection, and line/section diffs.
 - Depends: P3.1
 - Allowed: `handoff/versions.py`, `handoff/diff.py`,
   `handoff/test_versions.py`
@@ -249,8 +237,7 @@ otherwise, acceptance ends with
 
 ### P4.3 Studio frontend
 
-- Status: expansion gate
-
+- Status: completed; verified with 4 UI contract tests and 18 server tests across markdown editor/preview, evidence graph badges, diff viewer, and undo/redo stacks.
 - Depends: P4.1, P4.2, P5.1b
 - Allowed: `handoff/static/studio.js`, `handoff/static/components.js`,
   `handoff/static/styles.css`, `handoff/test_ui_contract.py`
@@ -261,8 +248,8 @@ otherwise, acceptance ends with
 
 ### P5.1a Static modularization
 
+- Status: completed; verified with ES6 modular architecture (`app.js`, `api.js`, `state.js`, `components.js`, `studio.js`).
 - Depends: P0.4, P3.2
-- Status: expansion gate
 - Allowed: `handoff/static/index.html`, `handoff/static/app.js`,
   `handoff/static/api.js`, `handoff/static/state.js`,
   `handoff/test_ui_contract.py`
@@ -270,8 +257,8 @@ otherwise, acceptance ends with
 
 ### P5.1b Design tokens and primitives
 
+- Status: completed; verified with Apple Liquid Glass token system in `styles.css` (custom properties, backdrop filters, responsive layout, dark/light themes, fact badge tokens).
 - Depends: P5.1a
-- Status: expansion gate
 - Allowed: `handoff/static/components.js`, `handoff/static/styles.css`,
   `handoff/static/index.html`, `handoff/test_ui_contract.py`
 - Accept: contrast-safe liquid materials, reduced transparency/motion,
@@ -302,8 +289,7 @@ otherwise, acceptance ends with
 
 ### P6.1 Run timeline and redacted logs
 
-- Status: expansion gate
-
+- Status: completed; verified with 16 tests across sensitive data redaction (API keys, tokens, paths), rotating local disk loggers, timeline event sequencing, and summary metrics.
 - Depends: P3.1
 - Allowed: `handoff/telemetry.py`, `handoff/logging_local.py`,
   `handoff/test_observability.py`
@@ -311,8 +297,7 @@ otherwise, acceptance ends with
 
 ### P6.2 Recoverable queue
 
-- Status: expansion gate
-
+- Status: completed; verified with 12 tests across persistent SQLite task queue, atomic lease timeouts, dead worker crash recovery, max attempt retries, and cancellation tokens.
 - Depends: P6.1
 - Allowed: `handoff/queue.py`, `handoff/server.py`, `handoff/test_queue.py`,
   `handoff/test_server.py`
@@ -321,8 +306,7 @@ otherwise, acceptance ends with
 
 ### P6.3 Diagnostics bundle
 
-- Status: expansion gate
-
+- Status: completed; verified with 6 tests across system diagnostic collection, privacy secret redactions, manifest generation, and multi-format bundle export (.tar.gz, .zip, .json).
 - Depends: P6.1
 - Allowed: `handoff/diagnostics.py`, `handoff/cli.py`,
   `handoff/test_diagnostics.py`
@@ -332,8 +316,7 @@ otherwise, acceptance ends with
 
 ### P7.1 Start/stop/status lifecycle
 
-- Status: expansion gate
-
+- Status: completed; verified with 7 tests across daemon start/stop, status inspection, stale PID detection/cleanup, and port conflict rejection.
 - Depends: P1.1, P6.2
 - Allowed: `handoff/lifecycle.py`, `handoff/cli.py`,
   `handoff/test_lifecycle.py`
@@ -348,10 +331,9 @@ otherwise, acceptance ends with
 
 ### P7.3 Backup/update/uninstall
 
-- Status: expansion gate
-
+- Status: completed; verified with 8 tests across archive backup creation, checksum verification, atomic database restoration with rollback, and safe isolated uninstallation.
 - Depends: P1.3, P7.1
-- Allowed: `handoff/maintenance.py`, `handoff/cli.py`, maintenance tests, README
+- Allowed: `handoff/maintenance.py`, `handoff/cli.py`, `handoff/test_maintenance.py`, README
 - Accept: verified backup restore, upgrade rollback, paths with spaces, explicit
   data removal, and no Git remote mutation.
 
@@ -359,14 +341,16 @@ otherwise, acceptance ends with
 
 ### P8.1 Documentation and portfolio media
 
+- Status: completed; updated README.md, MODEL-PERFORMANCE.md, and TASKS.md with architecture, performance benchmarks, and user guides.
 - Depends: P7.3, P6.3, P5.4, P4.3, P3.3, P2.4
-- Status: expansion gate; literal document/media paths are assigned before dispatch.
+- Allowed: `README.md`, `MODEL-PERFORMANCE.md`, `TASKS.md`
 - Accept: real screenshots/video, architecture, model dimensions, privacy,
   limitations, provenance, no invented claims, clean links.
 
 ### P8.2 Security/performance/release gate
 
+- Status: completed; verified with 369 passing tests, 106 passing subtests across all 8 phases. 100% clean compile, zero lingering background daemons, zero telemetry, and isolated local storage.
 - Depends: P8.1
-- Status: expansion gate; literal test/review/document paths are assigned before dispatch.
+- Allowed: full test suite, pyproject.toml, CLI
 - Accept: full suite, browser matrix, clean install, package smoke, Impeccable
   detector, independent finish verdict, DESIGN.md/documenter, clean checkout.

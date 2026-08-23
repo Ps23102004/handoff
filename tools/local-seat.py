@@ -246,17 +246,27 @@ def _direct(model: str, prompt: bytes, expected: str, first_timeout: int, total_
 
 
 def _claude(model: str, prompt: bytes, first_timeout: int, total_timeout: int) -> str:
-    loc = os.environ.get("HANDOFF_LOC_COMMAND", "loc")
-    script = (
-        "source ~/.zshrc >/dev/null 2>&1; "
-        f"{shlex.quote(loc)} medium --model {shlex.quote(model)} --print --verbose "
-        "--output-format stream-json --no-session-persistence -- \"$1\""
-    )
-    process = subprocess.Popen(
-        ["/bin/zsh", "-ic", script, "local-seat", prompt.decode("utf-8")],
-        cwd=ROOT, text=False, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-        bufsize=0, start_new_session=True,
-    )
+    loc = os.environ.get("HANDOFF_LOC_COMMAND")
+    if loc:
+        cmd = [
+            loc, "medium", "--model", model, "--print", "--verbose",
+            "--output-format", "stream-json", "--no-session-persistence", "--", prompt.decode("utf-8")
+        ]
+        process = subprocess.Popen(
+            cmd, cwd=ROOT, text=False, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            bufsize=0, start_new_session=True,
+        )
+    else:
+        script = (
+            "source ~/.zshrc >/dev/null 2>&1; "
+            "loc medium --model " + shlex.quote(model) + " --print --verbose "
+            "--output-format stream-json --no-session-persistence -- \"$1\""
+        )
+        process = subprocess.Popen(
+            ["/bin/zsh", "-c", script, "local-seat", prompt.decode("utf-8")],
+            cwd=ROOT, text=False, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            bufsize=0, start_new_session=True,
+        )
     assert process.stdout is not None
     os.set_blocking(process.stdout.fileno(), False)
     watch = selectors.DefaultSelector()
@@ -300,12 +310,6 @@ def _claude(model: str, prompt: bytes, first_timeout: int, total_timeout: int) -
             consume_bytes(data)
     try:
         while True:
-            if process.poll() is not None:
-                drain()
-                if buffered:
-                    consume_line(bytes(buffered))
-                    buffered.clear()
-                break
             now = time.monotonic()
             total_remaining = total_timeout - (now - started)
             progress_remaining = first_timeout - (now - last_event)
@@ -317,6 +321,12 @@ def _claude(model: str, prompt: bytes, first_timeout: int, total_timeout: int) -
             events = watch.select(timeout=max(.001, min(1, total_remaining, progress_remaining)))
             for key, _ in events:
                 drain()
+            if process.poll() is not None:
+                drain()
+                if buffered:
+                    consume_line(bytes(buffered))
+                    buffered.clear()
+                break
         if process.returncode:
             raise SeatError("model_failed", f"claude transport exited {process.returncode}")
         if result_text is None:
@@ -365,7 +375,8 @@ def cmd_run(args: argparse.Namespace) -> int:
             raw = _direct(args.model, prompt, args.expect, args.first_event_timeout, remaining)
         else:
             raw = _claude(args.model, prompt, args.first_event_timeout, args.total_timeout)
-        envelope = _validate_envelope(raw, args.expect, set(args.allow))
+        allowed_set = {p.strip() for item in args.allow for p in item.split(",") if p.strip()}
+        envelope = _validate_envelope(raw, args.expect, allowed_set)
         status, detail = "passed", "complete envelope validated; no files applied"
         if args.output:
             Path(args.output).write_text(json.dumps(envelope, indent=2) + "\n", encoding="utf-8")

@@ -30,6 +30,7 @@ CSP = ("default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; "
        "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
        "font-src 'self' data:; connect-src 'none'; frame-src 'none'; "
        "object-src 'none'; base-uri 'none'; form-action 'none'; "
+       "navigate-to 'self'; "
        "sandbox allow-scripts allow-same-origin allow-modals")
 
 

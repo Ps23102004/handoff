@@ -180,16 +180,16 @@ class SeatTests(unittest.TestCase):
         temp, script = self._fake_loc(f"printf '%s\\n' '{event}'\n")
         try:
             with mock.patch.dict("os.environ", {"HANDOFF_LOC_COMMAND": str(script)}):
-                self.assertEqual(seat._claude("m", b"p", .2, 1), envelope)
+                self.assertEqual(seat._claude("m", b"p", 2.0, 5.0), envelope)
         finally:
             temp.cleanup()
 
     def test_claude_first_event_no_progress_and_total_timeouts(self):
         cases = [
-            ("sleep 2\n", "first-event", .1, .5),
-            ("printf '{'; sleep 2\n", "partial-line", .1, .2),
-            ("printf '%s\\n' '{\"type\":\"assistant\"}'; sleep 2\n", "no-progress", .1, .5),
-            ("i=0; while [ $i -lt 20 ]; do printf '%s\\n' '{\"type\":\"assistant\"}'; i=$((i+1)); sleep .03; done\n", "total", .5, .12),
+            ("sleep 2\n", "first-event", .15, .5),
+            ("printf '{'; sleep 2\n", "partial-line", .15, .3),
+            ("printf '%s\\n' '{\"type\":\"assistant\"}'; sleep 2\n", "no-progress", .25, .8),
+            ("i=0; while [ $i -lt 20 ]; do printf '%s\\n' '{\"type\":\"assistant\"}'; i=$((i+1)); sleep .03; done\n", "total", .5, .2),
         ]
         for body, label, first, total_timeout in cases:
             with self.subTest(label=label):

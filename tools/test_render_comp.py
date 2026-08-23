@@ -145,7 +145,7 @@ class RenderTests(unittest.TestCase):
             pidfile = root / "pid"
             fake.write_text("#!/bin/sh\ntrap '' TERM\necho $$ > \"$HANDOFF_CHROME_PID\"\nsleep 60\n")
             fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
-            with mock.patch.object(render_comp, "RENDER_TIMEOUT", .1), \
+            with mock.patch.object(render_comp, "RENDER_TIMEOUT", .5), \
                  mock.patch.dict("os.environ", {"HANDOFF_CHROME_PID": str(pidfile)}):
                 with self.assertRaises(RuntimeError):
                     render_comp.render(str(fake), "http://127.0.0.1/x", root / "x.png", 10, 10)

@@ -4,3 +4,14 @@ __pycache__/
 .DS_Store
 runs/
 *.zip
+.gstack/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+*.log
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.handoff
