@@ -17,7 +17,14 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 import handoff.config as config
-from handoff.config import FAST_PREFS, STAGE_PREFS, TARGETS
+from handoff.config import (
+    EXTRACT_BUDGET_TOKENS,
+    FAST_PREFS,
+    MAX_EXTRACT_BUDGET_TOKENS,
+    STAGE_PREFS,
+    TARGETS,
+)
+from handoff.deterministic import DeterministicLLM
 from handoff.engine import ModelRunner, free_ram_gb, probe_models
 from handoff.models import Capsule, RunEvent
 from handoff.pipeline import Pipeline, PipelineCancelled
@@ -41,8 +48,19 @@ MIME_TYPES = {
 }
 
 
+class _ConfiguredFallbackLLM(DeterministicLLM):
+    def __init__(self, warning: str):
+        self.preflight_warning = warning
+
+
 def _default_runner_factory(prefs: dict[str, list[str]], on_event):
-    return ModelRunner(prefs, on_event=on_event, base_url=_base_url())
+    try:
+        base_url = _base_url()
+    except ValueError as exc:
+        return _ConfiguredFallbackLLM(
+            f"invalid HANDOFF_OLLAMA_URL: {exc}; using deterministic fallback"
+        )
+    return ModelRunner(prefs, on_event=on_event, base_url=base_url)
 
 
 def _base_url() -> str:
@@ -412,9 +430,15 @@ class Handler(BaseHTTPRequestHandler):
         target = body.get("target", "generic")
         if target not in TARGETS:
             raise ValueError("invalid target")
-        budget = body.get("budget", 12000)
-        if isinstance(budget, bool) or not isinstance(budget, int) or not 4000 <= budget <= 24000:
-            raise ValueError("budget must be an integer from 4000 to 24000")
+        budget = body.get("budget", EXTRACT_BUDGET_TOKENS)
+        if (
+            isinstance(budget, bool)
+            or not isinstance(budget, int)
+            or not 4000 <= budget <= MAX_EXTRACT_BUDGET_TOKENS
+        ):
+            raise ValueError(
+                f"budget must be an integer from 4000 to {MAX_EXTRACT_BUDGET_TOKENS}"
+            )
         fast = body.get("fast", False)
         if not isinstance(fast, bool):
             raise ValueError("fast must be boolean")
@@ -440,19 +464,21 @@ class Handler(BaseHTTPRequestHandler):
         self._json({"run_id": job.id}, 202)
 
     def _resolve_run_data(self, body: dict) -> bytes:
-        token = body.get("parse_token")
-        encoded = body.get("data_b64")
-        if token and encoded:
-            raise ValueError("provide parse_token or data_b64, not both")
-        if token:
-            if not isinstance(token, str):
-                raise ValueError("parse_token must be a string")
+        has_token = "parse_token" in body
+        has_encoded = "data_b64" in body
+        if has_token == has_encoded:
+            raise ValueError("provide exactly one of parse_token or data_b64")
+        if has_token:
+            token = body["parse_token"]
+            if not isinstance(token, str) or not token:
+                raise ValueError("parse_token must be a non-empty string")
             raw = self.state.get_upload(token)
             if raw is None:
                 raise ValueError("unknown parse_token")
             return raw
-        if not isinstance(encoded, str):
-            raise ValueError("parse_token or data_b64 is required")
+        encoded = body["data_b64"]
+        if not isinstance(encoded, str) or not encoded:
+            raise ValueError("data_b64 must be a non-empty base64 string")
         try:
             raw = base64.b64decode(encoded, validate=True)
         except (ValueError, binascii.Error) as exc:
@@ -475,6 +501,7 @@ class Handler(BaseHTTPRequestHandler):
             job.stage = "parsing"
         try:
             llm = self.state.runner_factory(prefs, job.emit)
+            preflight_warning = getattr(llm, "preflight_warning", None)
             capsule = Pipeline(
                 llm,
                 prefs,
@@ -483,6 +510,17 @@ class Handler(BaseHTTPRequestHandler):
                 on_event=job.emit,
                 should_cancel=job.cancel.is_set,
             ).run(raw, conv_id=conv_id)
+            if preflight_warning:
+                capsule.warnings.append(preflight_warning)
+                capsule.degraded = True
+                job.emit(
+                    RunEvent(
+                        stage="done",
+                        msg=preflight_warning,
+                        kind="warn",
+                        at=time.time(),
+                    )
+                )
             with job.lock:
                 job.capsule = capsule
                 job.state = "done"
@@ -542,6 +580,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/markdown; charset=utf-8")
         self.send_header("Content-Disposition", f'attachment; filename="handoff-{run_id[:8]}.md"')
         self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
 

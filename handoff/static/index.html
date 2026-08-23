@@ -31,7 +31,7 @@ h2{font-size:16px;margin:0 0 13px}h3{font-size:13px;color:var(--muted);margin:18
 
 <section class="glass"><h2>2 · Shape the capsule</h2><div class="controls">
   <div><h3 id="target-label">Target</h3><div class="targets" id="targets" role="group" aria-labelledby="target-label"><button class="pill active" data-target="chatgpt" aria-pressed="true">ChatGPT</button><button class="pill" data-target="claude" aria-pressed="false">Claude</button><button class="pill" data-target="gemini" aria-pressed="false">Gemini</button><button class="pill" data-target="generic" aria-pressed="false">Generic</button></div></div>
-  <div><h3><label for="budget">Budget · <span id="budget-label">12k</span></label></h3><input id="budget" type="range" min="4000" max="24000" step="1000" value="12000"><label class="switch"><input id="fast" type="checkbox"> Fast mode <small class="meta">GGUF synthesis first</small></label></div>
+  <div><h3><label for="budget">Budget · <span id="budget-label">64k</span></label></h3><input id="budget" type="range" min="4000" max="72000" step="1000" value="64000"><label class="switch"><input id="fast" type="checkbox"> Fast mode <small class="meta">GGUF synthesis first</small></label></div>
   </div><div id="eta" class="eta">approx ETA appears after parsing</div>
   <div class="toolbar" style="margin-top:14px"><button class="primary" id="run" disabled>Build capsule</button><button class="danger hidden" id="cancel">Cancel run</button></div>
 </section>

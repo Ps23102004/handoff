@@ -7,6 +7,7 @@ import math
 import os
 import socket
 import sys
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -16,7 +17,11 @@ if __package__ in (None, ""):
 
 from unittest.mock import patch
 
-from handoff.config import STAGE_PREFS
+from handoff.config import (
+    EXTRACT_BUDGET_TOKENS,
+    MAX_EXTRACT_BUDGET_TOKENS,
+    STAGE_PREFS,
+)
 from handoff.capsule import coherent_tail
 from handoff.cli import main
 from handoff.deterministic import DeterministicLLM
@@ -200,6 +205,25 @@ class PipelineTests(unittest.TestCase):
         _, stats = select(convs, DeterministicLLM(), "embed", budget=4000)
         self.assertLessEqual(stats["tokens_selected"], 4000)
 
+    def test_synthetic_over_72k_input_respects_64k_and_72k_caps_quickly(self):
+        conv = Conversation(
+            "large",
+            "Synthetic >72K",
+            "pasted",
+            [Turn("user", "migration constraint decision evidence " * 8500)],
+        )
+        self.assertGreater(conv.approx_tokens, 72000)
+        selected_counts = []
+        for budget in (64000, 72000):
+            started = time.monotonic()
+            _, stats = select([conv], DeterministicLLM(), "embed", budget=budget)
+            elapsed = time.monotonic() - started
+            self.assertLessEqual(stats["tokens_selected"], budget)
+            self.assertGreater(stats["tokens_selected"], 0)
+            self.assertLess(elapsed, 5.0)
+            selected_counts.append(stats["tokens_selected"])
+        self.assertGreaterEqual(selected_counts[1], selected_counts[0])
+
     def test_zero_negative_and_tiny_budgets_are_hard_caps(self):
         convs = parse_conversations(FIXTURE_TEXT)
         for budget in (-10, 0, 1, 100):
@@ -284,6 +308,24 @@ class PipelineTests(unittest.TestCase):
         with redirect_stderr(io.StringIO()):
             with self.assertRaises(SystemExit) as raised:
                 main(["capsule", "--fixture", "--no-llm", "--budget", "-1"])
+        self.assertEqual(raised.exception.code, 2)
+
+    def test_cli_budget_default_and_maximum(self):
+        from handoff.cli import _parser
+
+        parsed = _parser().parse_args(["capsule", "--fixture", "--no-llm"])
+        self.assertEqual(parsed.budget, 64000)
+        self.assertEqual(EXTRACT_BUDGET_TOKENS, 64000)
+        self.assertEqual(MAX_EXTRACT_BUDGET_TOKENS, 72000)
+        accepted = _parser().parse_args(
+            ["capsule", "--fixture", "--no-llm", "--budget", "72000"]
+        )
+        self.assertEqual(accepted.budget, 72000)
+        with redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as raised:
+                _parser().parse_args(
+                    ["capsule", "--fixture", "--no-llm", "--budget", "72001"]
+                )
         self.assertEqual(raised.exception.code, 2)
 
     def test_cli_default_uses_model_runner_with_fake_ollama(self):

@@ -1,5 +1,42 @@
 # Quality log
 
+## 2026-08-22 — milestone 5 finalization and degradation drill
+
+Final documentation and release-readiness verification ran without downloading
+models, stopping Ollama, or mutating a Git remote.
+
+- The full automated suite passed (`128 passed, 94 subtests passed`), including malformed/truncated exports,
+  stream stalls, empty responses, missing-model substitution, deterministic
+  stage fallback, hard budgets, cooperative cancellation, single-run HTTP 409,
+  hostile-origin/Host rejection, and loopback-only model traffic.
+- `HANDOFF_OLLAMA_URL=http://127.0.0.1:1` exercised an unreachable preflight
+  without disrupting the real daemon. The CLI emitted a capsule, marked it
+  degraded, recorded the actionable Ollama warning, and reported the actual
+  deterministic model chain.
+- The built-in fixture completed through `--no-llm`; CLI help for every
+  subcommand and an ephemeral-port server/API smoke test completed successfully.
+- Final budget acceptance verifies a 64K default, a 72K inclusive CLI/API/UI
+  maximum, rejection at 72,001, and the unchanged hard selected-token cap.
+- A synthetic conversation above 72K verifies that both 64K and 72K selection
+  remain within their hard caps and complete comfortably inside the regression
+  runtime ceiling.
+- Final API drills reject absent, duplicate, empty, numeric, and otherwise
+  incorrectly typed `parse_token`/`data_b64` inputs; downloads are no-store.
+  A hostile `HANDOFF_OLLAMA_URL` sends no traffic and now completes as an
+  explicitly degraded deterministic capsule instead of a terminal job error.
+- `python3 -m handoff models` accurately reported availability from the live
+  loopback daemon. This was a read-only tags probe and did not load a model.
+- No remote is configured. Finalization prepared the repository for an owner-
+  chosen remote but did not create one, commit, or push.
+
+The plan's destructive “stop Ollama mid-run” wording was satisfied by equivalent
+unreachable/stall fault injection rather than interrupting an unrelated local
+session. Missing-model, truncated-ZIP, cancel, budget, and concurrent-run drills
+are deterministic regression tests. No demo GIF is committed; the browser flow
+is documented in `README.md`. Task 7 separately verified the real UI in Chrome
+through CDP at desktop and mobile viewports; server behavior remains covered by
+the automated tests.
+
 ## 2026-08-22 — milestone 3 live-model verification
 
 ### Scope and provenance

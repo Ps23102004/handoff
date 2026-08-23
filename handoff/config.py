@@ -69,7 +69,8 @@ def ollama_base_url(raw: str) -> str:
 
 # Budgets / engine constants
 CHUNK_TOKENS = 1200          # target chunk size for SELECT→EXTRACT
-EXTRACT_BUDGET_TOKENS = 12000  # total conversation tokens sent to EXTRACT
+EXTRACT_BUDGET_TOKENS = 64000  # default total conversation tokens sent to EXTRACT
+MAX_EXTRACT_BUDGET_TOKENS = 72000  # public CLI/UI safety ceiling
 SYNTH_MAX_FINDINGS = 60
 KEEP_CLEAR_GB = 4.0          # RAM governor clearance before a big-model stage
 SYNTH_OUT_MAX_CHARS = 3200   # capsule body ceiling before hard trim

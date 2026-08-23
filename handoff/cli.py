@@ -10,7 +10,14 @@ from pathlib import Path
 
 from handoff.capsule import savings_badge
 import handoff.config as config
-from handoff.config import EXTRACT_BUDGET_TOKENS, FAST_PREFS, RATES, STAGE_PREFS, TARGETS
+from handoff.config import (
+    EXTRACT_BUDGET_TOKENS,
+    FAST_PREFS,
+    MAX_EXTRACT_BUDGET_TOKENS,
+    RATES,
+    STAGE_PREFS,
+    TARGETS,
+)
 from handoff.deterministic import DeterministicLLM
 from handoff.engine import ModelProbeError, ModelRunner, probe_models
 from handoff.pipeline import Pipeline
@@ -24,6 +31,10 @@ def _nonnegative_budget(value: str) -> int:
         raise argparse.ArgumentTypeError("budget must be an integer") from exc
     if budget < 0:
         raise argparse.ArgumentTypeError("budget must be zero or greater")
+    if budget > MAX_EXTRACT_BUDGET_TOKENS:
+        raise argparse.ArgumentTypeError(
+            f"budget must be {MAX_EXTRACT_BUDGET_TOKENS:,} or less"
+        )
     return budget
 
 
@@ -37,7 +48,13 @@ def _parser() -> argparse.ArgumentParser:
     capsule.add_argument("--fast", action="store_true")
     capsule.add_argument("--target", choices=TARGETS, default="generic")
     capsule.add_argument(
-        "--budget", type=_nonnegative_budget, default=EXTRACT_BUDGET_TOKENS
+        "--budget",
+        type=_nonnegative_budget,
+        default=EXTRACT_BUDGET_TOKENS,
+        help=(
+            f"hard extraction cap in approx tokens (default: {EXTRACT_BUDGET_TOKENS}; "
+            f"max: {MAX_EXTRACT_BUDGET_TOKENS})"
+        ),
     )
     capsule.add_argument("--model", action="append", default=[], metavar="STAGE=NAME")
     capsule.add_argument("--json", action="store_true")

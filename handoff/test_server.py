@@ -192,7 +192,7 @@ class ServerTests(unittest.TestCase):
         self.assertIn("127.0.0.1", health["config_error"])
         probe.assert_not_called()
 
-    def test_hostile_ollama_url_blocks_default_runner_but_not_injected_fake(self):
+    def test_hostile_ollama_url_degrades_default_runner_but_not_injected_fake(self):
         hostile = {"HANDOFF_OLLAMA_URL": "http://evil.example:11434"}
         with patch.dict(os.environ, hostile), patch("handoff.server.ModelRunner") as runner:
             default_server = ServerHarness(factory=None)
@@ -216,11 +216,26 @@ class ServerTests(unittest.TestCase):
                     _, result = default_server.json(
                         f"/api/runs/{started['run_id']}"
                     )
-                    if result["state"] == "error":
+                    if result["state"] in ("done", "error"):
                         break
                     time.sleep(0.02)
-                self.assertEqual(result["state"], "error")
-                self.assertIn("127.0.0.1", result["error"])
+                self.assertEqual(result["state"], "done")
+                self.assertTrue(result["capsule"]["degraded"])
+                self.assertEqual(
+                    result["capsule"]["model_chain"],
+                    [
+                        "select=deterministic",
+                        "extract=deterministic",
+                        "synthesize=deterministic",
+                    ],
+                )
+                self.assertTrue(
+                    any(
+                        "invalid HANDOFF_OLLAMA_URL" in warning
+                        and "deterministic fallback" in warning
+                        for warning in result["capsule"]["warnings"]
+                    )
+                )
                 runner.assert_not_called()
             finally:
                 default_server.close()
@@ -285,6 +300,77 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("attachment", headers["Content-Disposition"])
         self.assertEqual(body.decode().rstrip(), capsule["markdown"])
+        self.assertEqual(headers["Cache-Control"], "no-store")
+
+    def test_run_data_requires_exactly_one_nonempty_strictly_typed_source(self):
+        valid = base64.b64encode(b"USER: Ship alpha.").decode()
+        invalid_payloads = (
+            {},
+            {"parse_token": "", "data_b64": valid},
+            {"parse_token": 0},
+            {"parse_token": ""},
+            {"data_b64": 0},
+            {"data_b64": ""},
+        )
+        for source_fields in invalid_payloads:
+            with self.subTest(source_fields=source_fields):
+                status, result = self.server.json(
+                    "/api/run",
+                    method="POST",
+                    payload={
+                        **source_fields,
+                        "target": "generic",
+                        "budget": 4000,
+                        "fast": False,
+                    },
+                )
+                self.assertEqual(status, 400)
+                self.assertIn("error", result)
+
+    def test_budget_defaults_64k_accepts_72k_and_rejects_above_max(self):
+        parsed = self.parse_fixture()
+        base = {
+            "parse_token": parsed["parse_token"],
+            "conv_id": "fixture-0",
+            "target": "generic",
+            "fast": False,
+        }
+        status, started = self.server.json(
+            "/api/run", method="POST", payload={**base, "budget": 72000}
+        )
+        self.assertEqual(status, 202)
+        for _ in range(60):
+            _, result = self.server.json(f"/api/runs/{started['run_id']}")
+            if result["state"] == "done":
+                break
+            time.sleep(0.05)
+        self.assertEqual(result["state"], "done")
+
+        real_pipeline = server_module.Pipeline
+        captured = []
+
+        def capture_pipeline(*args, **kwargs):
+            captured.append(kwargs["budget"])
+            return real_pipeline(*args, **kwargs)
+
+        with patch.object(server_module, "Pipeline", side_effect=capture_pipeline):
+            status, defaulted = self.server.json(
+                "/api/run", method="POST", payload=base
+            )
+            self.assertEqual(status, 202)
+            for _ in range(60):
+                _, result = self.server.json(f"/api/runs/{defaulted['run_id']}")
+                if result["state"] == "done":
+                    break
+                time.sleep(0.05)
+        self.assertEqual(result["state"], "done")
+        self.assertEqual(captured, [64000])
+
+        status, rejected = self.server.json(
+            "/api/run", method="POST", payload={**base, "budget": 72001}
+        )
+        self.assertEqual(status, 400)
+        self.assertIn("72000", rejected["error"])
 
     def test_second_concurrent_run_is_409(self):
         self.server.close()
@@ -498,6 +584,8 @@ class ServerTests(unittest.TestCase):
         self.assertIn('aria-selected="true"', html)
         self.assertIn('aria-pressed="true"', html)
         self.assertIn('<label for="budget">', html)
+        self.assertIn('id="budget-label">64k', html)
+        self.assertIn('max="72000" step="1000" value="64000"', html)
         self.assertIn('id="events" role="status" aria-live="polite"', html)
         reset = html.split("function clearParsedState()", 1)[1].split(
             "async function parseBytes", 1
