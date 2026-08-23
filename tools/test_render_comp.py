@@ -11,6 +11,8 @@ import urllib.request
 import urllib.error
 import sys
 import os
+import socket
+import struct
 import http.server
 import threading
 import time
@@ -24,6 +26,45 @@ SPEC.loader.exec_module(render_comp)
 
 
 class RenderTests(unittest.TestCase):
+    @staticmethod
+    def _server_frame(opcode, payload, *, fin=True):
+        first = (0x80 if fin else 0) | opcode
+        if len(payload) < 126:
+            return bytes((first, len(payload))) + payload
+        return bytes((first, 126)) + struct.pack("!H", len(payload)) + payload
+
+    def test_devtools_reassembles_fragments_and_answers_ping(self):
+        client, server = socket.socketpair()
+        ws = render_comp.DevToolsSocket.__new__(render_comp.DevToolsSocket)
+        ws.sock, ws.buffer, ws.next_id, ws.events = client, b"", 1, []
+        result = b'{"id":1,"result":{"ok":true}}'
+        server.sendall(
+            self._server_frame(1, result[:8], fin=False)
+            + self._server_frame(9, b"alive")
+            + self._server_frame(0, result[8:])
+        )
+        try:
+            self.assertEqual(ws._recv(), {"id": 1, "result": {"ok": True}})
+            pong = server.recv(64)
+            self.assertEqual(pong[0] & 0x0F, 10)
+            length = pong[1] & 0x7F
+            mask = pong[2:6]
+            payload = bytes(byte ^ mask[i % 4] for i, byte in enumerate(pong[6:6 + length]))
+            self.assertEqual(payload, b"alive")
+        finally:
+            client.close()
+            server.close()
+
+    def test_devtools_rejects_unverified_handshake(self):
+        fake = mock.Mock()
+        fake.recv.return_value = (
+            b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n"
+            b"Connection: Upgrade\r\nSec-WebSocket-Accept: wrong\r\n\r\n"
+        )
+        with mock.patch.object(render_comp.socket, "create_connection", return_value=fake):
+            with self.assertRaisesRegex(RuntimeError, "handshake failed"):
+                render_comp.DevToolsSocket("ws://127.0.0.1:1234/devtools/page/1")
+
     def test_local_server_is_loopback_and_serves_then_closes(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -146,6 +187,39 @@ class RenderTests(unittest.TestCase):
         finally:
             target.shutdown()
             target.server_close()
+            thread.join(timeout=2)
+
+    def test_exact_renderer_navigates_source_once(self):
+        if os.environ.get("HANDOFF_CHROME"):
+            self.skipTest("exact CDP path is disabled by the fake seam")
+        try:
+            chrome = render_comp.chrome_binary()
+        except RuntimeError:
+            self.skipTest("local Chrome is not installed")
+        hits = []
+        class Study(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                hits.append(self.path)
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.send_header("Content-Security-Policy", render_comp.CSP)
+                self.end_headers()
+                self.wfile.write(
+                    b'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">'
+                    b"<title>study</title><h1>study</h1>"
+                )
+            def log_message(self, *_args): pass
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Study)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with tempfile.TemporaryDirectory() as temp:
+                url = f"http://127.0.0.1:{server.server_port}/study.html"
+                render_comp.render_exact(chrome, url, Path(temp) / "shot.png", 390, 844)
+            self.assertEqual(hits.count("/study.html"), 1, hits)
+        finally:
+            server.shutdown()
+            server.server_close()
             thread.join(timeout=2)
 
 
