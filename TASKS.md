@@ -102,13 +102,17 @@ otherwise, acceptance ends with
 
 ### P1.1 Packaging
 
-- Status: expansion gate
-
+- Status: dispatchable
 - Depends: P0.4
 - Allowed: `pyproject.toml`, `handoff/__init__.py`, `handoff/cli.py`,
   `handoff/test_package.py`, `README.md`
-- Accept: clean-venv editable install, `handoff --help`, module invocation,
-  wheel metadata, paths with spaces, and current CLI regressions.
+- Deliver: PEP 517 package metadata for Python 3.10+, console script `handoff`,
+  packaged static UI/golden files, one canonical version, checkout/module and
+  installed-command parity, and install instructions that preserve stdlib-only
+  runtime behavior.
+- Accept commands: `python3 handoff/test_package.py`; `python3 -m pytest -q handoff/test_package.py handoff/test_pipeline.py`;
+  `tmp="$(mktemp -d)" && python3 -m venv "$tmp/venv" && "$tmp/venv/bin/python" -m pip install --no-deps --no-build-isolation -e . && (cd "$tmp" && "$tmp/venv/bin/handoff" --help && "$tmp/venv/bin/python" -m handoff --help && "$tmp/venv/bin/handoff" capsule --fixture --no-llm >/dev/null) && "$tmp/venv/bin/python" -m pip wheel --no-deps --no-build-isolation -w "$tmp/dist" . && test -n "$(find "$tmp/dist" -name 'handoff-*.whl' -print -quit)"`;
+  `python3 -m compileall -q handoff`; `git diff --check`.
 
 ### P1.2 App paths and settings
 
