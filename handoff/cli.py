@@ -43,7 +43,8 @@ def _parser() -> argparse.ArgumentParser:
     capsule.add_argument("--json", action="store_true")
     capsule.add_argument("-o", "--output")
     sub.add_parser("models", help="show the configured model chains")
-    sub.add_parser("serve", help="start the local UI (future milestone)")
+    serve = sub.add_parser("serve", help="start the local browser UI")
+    serve.add_argument("--port", type=int, default=config.PORT)
     return parser
 
 
@@ -73,7 +74,9 @@ def _event(event) -> None:
 
 
 def _base_url() -> str:
-    return os.environ.get("HANDOFF_OLLAMA_URL", config.OLLAMA_URL).rstrip("/")
+    return config.ollama_base_url(
+        os.environ.get("HANDOFF_OLLAMA_URL", config.OLLAMA_URL)
+    )
 
 
 def _ollama_guidance(base_url: str) -> str:
@@ -167,7 +170,11 @@ def main(argv: list[str] | None = None) -> int:
             return _capsule(args)
         if args.command == "models":
             return _models()
-        print("serve lands in milestone 4")
+        if not 0 <= args.port <= 65535:
+            raise ValueError("port must be between 0 and 65535")
+        from handoff.server import serve
+
+        serve(args.port)
         return 0
     except ValueError as exc:
         print(f"handoff: {exc}", file=sys.stderr)

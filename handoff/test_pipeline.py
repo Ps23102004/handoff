@@ -299,6 +299,21 @@ class PipelineTests(unittest.TestCase):
         self.assertNotIn("degraded —", stderr.getvalue())
         self.assertNotIn("isn't running", stderr.getvalue())
 
+    def test_cli_hostile_ollama_url_fails_before_probe_or_runner(self):
+        hostile = {"HANDOFF_OLLAMA_URL": "http://evil.example:11434"}
+        with patch.dict(os.environ, hostile), patch(
+            "handoff.cli.probe_models"
+        ) as probe, patch("handoff.cli.ModelRunner") as runner:
+            for argv in (["models"], ["capsule", "--fixture"]):
+                with self.subTest(argv=argv):
+                    stderr = io.StringIO()
+                    with redirect_stderr(stderr):
+                        status = main(argv)
+                    self.assertEqual(status, 1)
+                    self.assertIn("127.0.0.1", stderr.getvalue())
+            probe.assert_not_called()
+            runner.assert_not_called()
+
     def test_cli_default_down_degrades_and_json_includes_warning(self):
         probe = socket.socket()
         probe.bind(("127.0.0.1", 0))

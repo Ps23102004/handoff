@@ -7,6 +7,8 @@ mode that kills local agent harnesses.
 """
 from __future__ import annotations
 
+from urllib.parse import urlsplit
+
 # Preference lists: first entry is the pick, rest are substitution ladder
 # (RAM tight / model missing → next entry). --fast moves the GGUF 35B to the
 # front of synthesize: 583 tok/s prefill eats a long finding list faster.
@@ -40,6 +42,30 @@ RATES: dict[str, tuple[float, float, float]] = {
 }
 
 OLLAMA_URL = "http://127.0.0.1:11434"
+
+
+def ollama_base_url(raw: str) -> str:
+    """Return a normalized loopback Ollama URL or fail before network access."""
+    raw = raw.strip()
+    try:
+        parsed = urlsplit(raw)
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("Ollama URL must be a valid loopback HTTP(S) URL") from exc
+    if (
+        parsed.scheme not in {"http", "https"}
+        or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.query
+        or parsed.fragment
+        or parsed.path not in {"", "/"}
+    ):
+        raise ValueError(
+            "Ollama URL must use HTTP(S) on 127.0.0.1, localhost, or ::1"
+        )
+    host = f"[{parsed.hostname}]" if parsed.hostname == "::1" else parsed.hostname
+    return f"{parsed.scheme}://{host}{f':{port}' if port is not None else ''}"
 
 # Budgets / engine constants
 CHUNK_TOKENS = 1200          # target chunk size for SELECT→EXTRACT

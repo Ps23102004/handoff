@@ -14,6 +14,10 @@ from handoff.sources import REGISTRY, detect, parse_conversations
 from handoff.synthesize import synthesize
 
 
+class PipelineCancelled(RuntimeError):
+    """Cooperative cancellation raised only at safe stage/chunk boundaries."""
+
+
 class Pipeline:
     def __init__(
         self,
@@ -22,12 +26,14 @@ class Pipeline:
         budget: int = EXTRACT_BUDGET_TOKENS,
         target: str = "generic",
         on_event=None,
+        should_cancel=None,
     ):
         self.llm = llm
         self.prefs = prefs
         self.budget = max(0, int(budget))
         self.target = target
         self.on_event = on_event
+        self.should_cancel = should_cancel
         self._event_warnings: list[str] = []
         self._events_enabled = True
 
@@ -38,6 +44,10 @@ class Pipeline:
             except Exception as exc:
                 self._event_warnings.append(f"progress callback disabled: {exc}")
                 self._events_enabled = False
+
+    def _check_cancelled(self) -> None:
+        if self.should_cancel and self.should_cancel():
+            raise PipelineCancelled("run cancelled")
 
     def run(
         self,
@@ -55,6 +65,7 @@ class Pipeline:
         requested_success: dict[str, str] = {}
 
         self._emit("parsing", "parsing input")
+        self._check_cancelled()
         try:
             resolved_kind = kind or detect(data)
             convs = parse_conversations(data, resolved_kind)
@@ -96,6 +107,7 @@ class Pipeline:
             convs = [Conversation("degraded-0", "Recovered input", resolved_kind, [])]
 
         conv = self._choose_conversation(convs, conv_id, warnings)
+        self._check_cancelled()
         approx_tokens_in = conv.approx_tokens
 
         select_model = self._model("select", "deterministic-embed")
@@ -137,6 +149,7 @@ class Pipeline:
         findings = []
         total = len(selected)
         for number, item in enumerate(selected, 1):
+            self._check_cancelled()
             called_stages.add("extract")
             self._emit("extracting", f"extracting {number}/{total}", "progress")
             try:
@@ -200,6 +213,7 @@ class Pipeline:
                 findings.extend(extract_chunk(DeterministicLLM(), extract_model, item))
 
         synth_model = self._model("synthesize", "deterministic-synthesize")
+        self._check_cancelled()
         called_stages.add("synthesize")
         self._emit("synthesizing", "synthesizing findings")
         synth_stats = {**selection_stats, "approx_tokens_in": approx_tokens_in}
@@ -228,6 +242,7 @@ class Pipeline:
                 DeterministicLLM(), synth_model, findings, conv, synth_stats
             )
 
+        self._check_cancelled()
         target = self.target if self.target in ("chatgpt", "claude", "gemini", "generic") else "generic"
         if target != self.target:
             warnings.append(f"unknown target {self.target!r}; used generic")
@@ -301,6 +316,13 @@ class Pipeline:
         conv_id: str | None,
         warnings: list[str],
     ) -> Conversation:
+        if conv_id == "all":
+            return Conversation(
+                id="merged",
+                title=f"Merged {len(convs)} conversations",
+                source=convs[0].source,
+                turns=[turn for conv in convs for turn in conv.turns],
+            )
         if conv_id:
             found = next((conv for conv in convs if conv.id == conv_id), None)
             if found:
