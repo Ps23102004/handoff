@@ -37,7 +37,8 @@ class Args:
 class SeatTests(unittest.TestCase):
     def test_real_status_format_is_case_insensitive(self):
         result = mock.Mock(returncode=0, stdout="LOC lease: none\nresident runners: 0\n", stderr="")
-        with mock.patch.object(seat, "_run", return_value=result):
+        with mock.patch.object(seat, "SESSION", PATH), \
+             mock.patch.object(seat, "_run", return_value=result):
             self.assertTrue(seat._session_status()[0])
 
     def test_review_envelope(self):
